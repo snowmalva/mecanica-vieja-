@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barkat Raid - Práctica de Láseres</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a2e;
+            color: #fff;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: #e94560; margin-bottom: 10px; }
+        
+        .instructions {
+            background-color: #16213e;
+            padding: 15px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 20px;
+            text-align: left;
+            border: 1px solid #0f3460;
+            max-width: 500px;
+        }
+        .highlight-red { color: #ff4d4d; font-weight: bold; }
+        .highlight-purple { color: #b366ff; font-weight: bold; }
+        
+        #game-info {
+            font-size: 24px;
+            font-weight: bold;
+            height: 40px;
+            margin-bottom: 20px;
+            color: #f9a826;
+        }
+
+        #board {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .column {
+            width: 80px;
+            height: 350px;
+            background-color: #0f3460;
+            border: 2px solid #533483;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 20px;
+            cursor: pointer;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+
+        .column:hover {
+            background-color: #1a4b8c;
+        }
+
+        .buff-icon {
+            font-size: 35px;
+            position: absolute;
+            top: 50px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .player {
+            width: 40px;
+            height: 40px;
+            background-color: #fff;
+            border-radius: 50%;
+            border: 3px solid #333;
+        }
+
+        .btn {
+            background-color: #e94560;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px #9a2b3e;
+        }
+        .btn:hover { background-color: #d1304b; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px #9a2b3e; }
+        .btn:disabled { background-color: #555; cursor: not-allowed; box-shadow: none; }
+
+        .danger-zone { background-color: rgba(255, 0, 0, 0.4) !important; border-color: red; }
+        .safe-zone { background-color: rgba(0, 255, 0, 0.2) !important; border-color: lime; }
+
+        /* Estilo de Créditos */
+        footer {
+            margin-top: 50px;
+            padding: 20px;
+            border-top: 1px solid #0f3460;
+            font-size: 0.9em;
+            color: #888;
+        }
+        .credits-names {
+            color: #e94560;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        .guild-name {
+            color: #f9a826;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Mecánica de Barkat: 6 Láseres</h1>
+    
+    <div class="instructions">
+        <strong>Reglas de Supervivencia:</strong><br>
+        1. <strong>Shadow Hands:</strong> Ve a la columna con el Buff <span class="highlight-red">ROJO (✊🟥)</span>.<br>
+        2. <strong>Ice Lasers:</strong> Ve a la columna <span class="highlight-purple">SIN BUFF</span> (Huye de los morados ✊🟪).<br>
+        3. <strong>Cambio Inmediato:</strong> ¡Sal de la zona segura en cuanto el ataque impacte!<br>
+        <em>¡Sobrevive 3 oleadas!</em>
+    </div>
+
+    <div id="game-info">Presiona el botón para empezar</div>
+
+    <div id="board"></div>
+
+    <button id="start-btn" class="btn" onclick="startGame()">Iniciar Práctica</button>
+
+    <footer>
+        <p>Desarrollado por: <span class="credits-names">Malva, Snow, Noahstalker & Blauseiker</span></p>
+        <p>Gremio: <span class="guild-name">Hierizos</span></p>
+    </footer>
+
+    <script>
+        const board = document.getElementById('board');
+        const infoDisplay = document.getElementById('game-info');
+        const startBtn = document.getElementById('start-btn');
+
+        let currentWave = 0;
+        let maxWaves = 3;
+        let safeCol = -1;
+        let gameState = 'idle';
+        let timer;
+        let reactionTime = 3500;
+
+        function initBoard() {
+            board.innerHTML = '';
+            for (let i = 0; i < 6; i++) {
+                const col = document.createElement('div');
+                col.className = 'column';
+                col.id = 'col-' + i;
+                col.onclick = () => handleColumnClick(i);
+                
+                const buff = document.createElement('div');
+                buff.className = 'buff-icon';
+                buff.id = 'buff-' + i;
+                
+                const player = document.createElement('div');
+                player.className = 'player';
+                player.style.display = 'none'; 
+                
+                col.appendChild(buff);
+                col.appendChild(player);
+                board.appendChild(col);
+            }
+        }
+
+        function startGame() {
+            startBtn.disabled = true;
+            currentWave = 0;
+            initBoard();
+            nextWave();
+        }
+
+        function nextWave() {
+            clearTimeout(timer);
+            resetColumns();
+            currentWave++;
+
+            if (currentWave > maxWaves) {
+                infoDisplay.style.color = 'lime';
+                infoDisplay.innerText = '¡VICTORIA! Sobreviviste a la Raid.';
+                startBtn.disabled = false;
+                startBtn.innerText = 'Jugar de Nuevo';
+                gameState = 'idle';
+                return;
+            }
+
+            gameState = 'main_mechanic';
+            safeCol = Math.floor(Math.random() * 6);
+            const isShadowHands = Math.random() > 0.5;
+
+            if (isShadowHands) {
+                infoDisplay.style.color = '#ff4d4d';
+                infoDisplay.innerText = `Oleada ${currentWave}/3: ¡SHADOW HANDS! (Busca ✊🟥)`;
+                for (let i = 0; i < 6; i++) {
+                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '✊🟥' : (Math.random() > 0.4 ? '✊🟪' : '');
+                }
+            } else {
+                infoDisplay.style.color = '#b366ff';
+                infoDisplay.innerText = `Oleada ${currentWave}/3: ¡ICE LASERS! (Busca la VACÍA)`;
+                for (let i = 0; i < 6; i++) {
+                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '' : '✊🟪';
+                }
+            }
+
+            timer = setTimeout(() => {
+                gameOver('¡Demasiado lento! Barkat te desintegró.');
+            }, reactionTime);
+        }
+
+        function handleColumnClick(colIndex) {
+            // Mostrar visualmente dónde está el jugador
+            document.querySelectorAll('.player').forEach(p => p.style.display = 'none');
+            document.getElementById('col-' + colIndex).querySelector('.player').style.display = 'block';
+
+            if (gameState === 'main_mechanic') {
+                if (colIndex === safeCol) {
+                    clearTimeout(timer);
+                    triggerDodgePhase();
+                } else {
+                    gameOver('¡Columna equivocada! Muerte instantánea.');
+                }
+            } else if (gameState === 'dodge_after') {
+                if (colIndex !== safeCol) {
+                    clearTimeout(timer);
+                    infoDisplay.style.color = 'lime';
+                    infoDisplay.innerText = '¡Bien! Posición asegurada.';
+                    setTimeout(nextWave, 800);
+                } else {
+                    gameOver('¡Te quedaste parado! El segundo golpe te mató.');
+                }
+            }
+        }
+
+        function triggerDodgePhase() {
+            gameState = 'dodge_after';
+            infoDisplay.style.color = 'yellow';
+            infoDisplay.innerText = '¡ATAQUE IMPACTANDO! ¡MUÉVETE YA!';
+            
+            resetBuffsOnly();
+            document.getElementById('col-' + safeCol).classList.add('danger-zone');
+            
+            timer = setTimeout(() => {
+                gameOver('No saliste de la columna a tiempo.');
+            }, 1800);
+        }
+
+        function resetBuffsOnly() {
+            for (let i = 0; i < 6; i++) {
+                document.getElementById('buff-' + i).innerText = '';
+            }
+        }
+
+        function resetColumns() {
+            for (let i = 0; i < 6; i++) {
+                document.getElementById('buff-' + i).innerText = '';
+                const colEl = document.getElementById('col-' + i);
+                colEl.classList.remove('danger-zone', 'safe-zone');
+                colEl.querySelector('.player').style.display = 'none';
+            }
+        }
+
+        function gameOver(reason) {
+            clearTimeout(timer);
+            gameState = 'idle';
+            infoDisplay.style.color = '#ff4d4d';
+            infoDisplay.innerText = reason;
+            
+            if (safeCol !== -1) {
+                document.getElementById('col-' + safeCol).classList.add('safe-zone');
+            }
+
+            startBtn.disabled = false;
+            startBtn.innerText = 'Reintentar';
+        }
+
+        initBoard();
+    </script>
+</body>
+</html>
