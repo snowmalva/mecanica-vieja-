@@ -29,11 +29,14 @@
         .highlight-purple { color: #b366ff; font-weight: bold; }
         
         #game-info {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
-            height: 40px;
+            height: 60px;
             margin-bottom: 20px;
             color: #f9a826;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         #board {
@@ -59,9 +62,7 @@
             transition: background-color 0.2s;
         }
 
-        .column:hover {
-            background-color: #1a4b8c;
-        }
+        .column:hover { background-color: #1a4b8c; }
 
         .buff-icon {
             font-size: 35px;
@@ -76,6 +77,7 @@
             background-color: #fff;
             border-radius: 50%;
             border: 3px solid #333;
+            box-shadow: 0 0 15px rgba(255,255,255,0.8);
         }
 
         .btn {
@@ -90,13 +92,11 @@
             box-shadow: 0 4px #9a2b3e;
         }
         .btn:hover { background-color: #d1304b; }
-        .btn:active { transform: translateY(2px); box-shadow: 0 2px #9a2b3e; }
         .btn:disabled { background-color: #555; cursor: not-allowed; box-shadow: none; }
 
-        .danger-zone { background-color: rgba(255, 0, 0, 0.4) !important; border-color: red; }
-        .safe-zone { background-color: rgba(0, 255, 0, 0.2) !important; border-color: lime; }
+        .danger-zone { background-color: rgba(255, 0, 0, 0.6) !important; border-color: red; transition: 0.2s; }
+        .safe-zone-marker { border: 4px solid lime !important; }
 
-        /* Estilo de Créditos */
         footer {
             margin-top: 50px;
             padding: 20px;
@@ -104,15 +104,8 @@
             font-size: 0.9em;
             color: #888;
         }
-        .credits-names {
-            color: #e94560;
-            font-weight: bold;
-            letter-spacing: 1px;
-        }
-        .guild-name {
-            color: #f9a826;
-            font-style: italic;
-        }
+        .credits-names { color: #e94560; font-weight: bold; }
+        .guild-name { color: #f9a826; font-style: italic; }
     </style>
 </head>
 <body>
@@ -120,14 +113,13 @@
     <h1>Mecánica de Barkat: 6 Láseres</h1>
     
     <div class="instructions">
-        <strong>Reglas de Supervivencia:</strong><br>
-        1. <strong>Shadow Hands:</strong> Ve a la columna con el Buff <span class="highlight-red">ROJO (✊🟥)</span>.<br>
-        2. <strong>Ice Lasers:</strong> Ve a la columna <span class="highlight-purple">SIN BUFF</span> (Huye de los morados ✊🟪).<br>
-        3. <strong>Cambio Inmediato:</strong> ¡Sal de la zona segura en cuanto el ataque impacte!<br>
-        <em>¡Sobrevive 3 oleadas!</em>
+        <strong>Manual de Supervivencia:</strong><br>
+        1. <span class="highlight-red">SHADOW HANDS:</span> Busca el buff <span class="highlight-red">ROJO (✊🟥)</span>. Las demás estarán vacías.<br>
+        2. <span class="highlight-purple">ICE LASERS:</span> Busca la columna <span class="highlight-purple">VACÍA</span>. Las demás tendrán morado.<br>
+        3. <strong>DODGE:</strong> ¡Sal de la columna tras el impacto del láser!<br>
     </div>
 
-    <div id="game-info">Presiona el botón para empezar</div>
+    <div id="game-info">¿Listo para la Raid?</div>
 
     <div id="board"></div>
 
@@ -148,7 +140,7 @@
         let safeCol = -1;
         let gameState = 'idle';
         let timer;
-        let reactionTime = 3500;
+        let reactionTime = 3800; 
 
         function initBoard() {
             board.innerHTML = '';
@@ -186,7 +178,7 @@
 
             if (currentWave > maxWaves) {
                 infoDisplay.style.color = 'lime';
-                infoDisplay.innerText = '¡VICTORIA! Sobreviviste a la Raid.';
+                infoDisplay.innerText = '¡VICTORIA! Hierizos ha conquistado la Raid.';
                 startBtn.disabled = false;
                 startBtn.innerText = 'Jugar de Nuevo';
                 gameState = 'idle';
@@ -199,25 +191,26 @@
 
             if (isShadowHands) {
                 infoDisplay.style.color = '#ff4d4d';
-                infoDisplay.innerText = `Oleada ${currentWave}/3: ¡SHADOW HANDS! (Busca ✊🟥)`;
+                infoDisplay.innerText = `[${currentWave}/3] SHADOW HANDS: ¡Busca el ROJO!`;
+                // SHADOW HANDS: Solo 1 roja, el resto vacías.
                 for (let i = 0; i < 6; i++) {
-                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '✊🟥' : (Math.random() > 0.4 ? '✊🟪' : '');
+                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '✊🟥' : '';
                 }
             } else {
                 infoDisplay.style.color = '#b366ff';
-                infoDisplay.innerText = `Oleada ${currentWave}/3: ¡ICE LASERS! (Busca la VACÍA)`;
+                infoDisplay.innerText = `[${currentWave}/3] ICE LASERS: ¡Busca la VACÍA!`;
+                // ICE LASERS: 1 vacía, el resto moradas.
                 for (let i = 0; i < 6; i++) {
                     document.getElementById('buff-' + i).innerText = (i === safeCol) ? '' : '✊🟪';
                 }
             }
 
             timer = setTimeout(() => {
-                gameOver('¡Demasiado lento! Barkat te desintegró.');
+                gameOver('¡Barkat te lanzó el láser! Muy lento.');
             }, reactionTime);
         }
 
         function handleColumnClick(colIndex) {
-            // Mostrar visualmente dónde está el jugador
             document.querySelectorAll('.player').forEach(p => p.style.display = 'none');
             document.getElementById('col-' + colIndex).querySelector('.player').style.display = 'block';
 
@@ -226,16 +219,16 @@
                     clearTimeout(timer);
                     triggerDodgePhase();
                 } else {
-                    gameOver('¡Columna equivocada! Muerte instantánea.');
+                    gameOver('¡Esa columna era mortal! Has muerto.');
                 }
             } else if (gameState === 'dodge_after') {
                 if (colIndex !== safeCol) {
                     clearTimeout(timer);
                     infoDisplay.style.color = 'lime';
-                    infoDisplay.innerText = '¡Bien! Posición asegurada.';
-                    setTimeout(nextWave, 800);
+                    infoDisplay.innerText = '¡Esquivado! Prepárate...';
+                    setTimeout(nextWave, 1000);
                 } else {
-                    gameOver('¡Te quedaste parado! El segundo golpe te mató.');
+                    gameOver('¡No saliste de la zona de impacto!');
                 }
             }
         }
@@ -243,27 +236,21 @@
         function triggerDodgePhase() {
             gameState = 'dodge_after';
             infoDisplay.style.color = 'yellow';
-            infoDisplay.innerText = '¡ATAQUE IMPACTANDO! ¡MUÉVETE YA!';
+            infoDisplay.innerText = '¡IMPACTO! ¡MUÉVETE A OTRA COLUMNA!';
             
-            resetBuffsOnly();
+            for (let i = 0; i < 6; i++) document.getElementById('buff-' + i).innerText = '';
             document.getElementById('col-' + safeCol).classList.add('danger-zone');
             
             timer = setTimeout(() => {
-                gameOver('No saliste de la columna a tiempo.');
+                gameOver('El ataque residual te alcanzó.');
             }, 1800);
-        }
-
-        function resetBuffsOnly() {
-            for (let i = 0; i < 6; i++) {
-                document.getElementById('buff-' + i).innerText = '';
-            }
         }
 
         function resetColumns() {
             for (let i = 0; i < 6; i++) {
                 document.getElementById('buff-' + i).innerText = '';
                 const colEl = document.getElementById('col-' + i);
-                colEl.classList.remove('danger-zone', 'safe-zone');
+                colEl.classList.remove('danger-zone', 'safe-zone-marker');
                 colEl.querySelector('.player').style.display = 'none';
             }
         }
@@ -275,7 +262,7 @@
             infoDisplay.innerText = reason;
             
             if (safeCol !== -1) {
-                document.getElementById('col-' + safeCol).classList.add('safe-zone');
+                document.getElementById('col-' + safeCol).classList.add('safe-zone-marker');
             }
 
             startBtn.disabled = false;
