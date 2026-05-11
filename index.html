@@ -23,7 +23,7 @@
             margin-bottom: 20px;
             text-align: left;
             border: 1px solid #0f3460;
-            max-width: 500px;
+            max-width: 550px;
         }
         .highlight-red { color: #ff4d4d; font-weight: bold; }
         .highlight-purple { color: #b366ff; font-weight: bold; }
@@ -114,9 +114,9 @@
     
     <div class="instructions">
         <strong>Manual de Supervivencia:</strong><br>
-        1. <span class="highlight-red">SHADOW HANDS:</span> Busca el buff <span class="highlight-red">ROJO (✊🟥)</span>. Las demás estarán vacías.<br>
-        2. <span class="highlight-purple">ICE LASERS:</span> Busca la columna <span class="highlight-purple">VACÍA</span>. Las demás tendrán morado.<br>
-        3. <strong>DODGE:</strong> ¡Sal de la columna tras el impacto del láser!<br>
+        1. <span class="highlight-red">SHADOW HANDS:</span> Busca UNA DE LAS columnas con el buff <span class="highlight-red">ROJO (✊🟥)</span>.<br>
+        2. <span class="highlight-purple">ICE LASERS:</span> Busca UNA DE LAS columnas <span class="highlight-purple">VACÍAS</span>. Las mortales tendrán morado.<br>
+        3. <strong>DODGE:</strong> ¡Sal de tu columna hacia una que antes era peligrosa tras el impacto!<br>
     </div>
 
     <div id="game-info">¿Listo para la Raid?</div>
@@ -137,7 +137,7 @@
 
         let currentWave = 0;
         let maxWaves = 3;
-        let safeCol = -1;
+        let safeCols = []; // Ahora es un arreglo de zonas seguras
         let gameState = 'idle';
         let timer;
         let reactionTime = 3800; 
@@ -186,22 +186,26 @@
             }
 
             gameState = 'main_mechanic';
-            safeCol = Math.floor(Math.random() * 6);
+            
+            // Elegir entre 1 y 3 columnas seguras al azar
+            let numSafeZones = Math.floor(Math.random() * 3) + 1;
+            let availableCols = [0, 1, 2, 3, 4, 5];
+            availableCols.sort(() => 0.5 - Math.random()); // Mezclar columnas
+            safeCols = availableCols.slice(0, numSafeZones); // Tomar las primeras N como seguras
+
             const isShadowHands = Math.random() > 0.5;
 
             if (isShadowHands) {
                 infoDisplay.style.color = '#ff4d4d';
-                infoDisplay.innerText = `[${currentWave}/3] SHADOW HANDS: ¡Busca el ROJO!`;
-                // SHADOW HANDS: Solo 1 roja, el resto vacías.
+                infoDisplay.innerText = `[${currentWave}/3] SHADOW HANDS: ¡Busca una ROJA!`;
                 for (let i = 0; i < 6; i++) {
-                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '✊🟥' : '';
+                    document.getElementById('buff-' + i).innerText = safeCols.includes(i) ? '✊🟥' : '';
                 }
             } else {
                 infoDisplay.style.color = '#b366ff';
-                infoDisplay.innerText = `[${currentWave}/3] ICE LASERS: ¡Busca la VACÍA!`;
-                // ICE LASERS: 1 vacía, el resto moradas.
+                infoDisplay.innerText = `[${currentWave}/3] ICE LASERS: ¡Busca una VACÍA!`;
                 for (let i = 0; i < 6; i++) {
-                    document.getElementById('buff-' + i).innerText = (i === safeCol) ? '' : '✊🟪';
+                    document.getElementById('buff-' + i).innerText = safeCols.includes(i) ? '' : '✊🟪';
                 }
             }
 
@@ -215,20 +219,21 @@
             document.getElementById('col-' + colIndex).querySelector('.player').style.display = 'block';
 
             if (gameState === 'main_mechanic') {
-                if (colIndex === safeCol) {
+                if (safeCols.includes(colIndex)) {
                     clearTimeout(timer);
                     triggerDodgePhase();
                 } else {
                     gameOver('¡Esa columna era mortal! Has muerto.');
                 }
             } else if (gameState === 'dodge_after') {
-                if (colIndex !== safeCol) {
+                // En el dodge, TODAS las zonas seguras anteriores ahora son mortales
+                if (!safeCols.includes(colIndex)) {
                     clearTimeout(timer);
                     infoDisplay.style.color = 'lime';
                     infoDisplay.innerText = '¡Esquivado! Prepárate...';
                     setTimeout(nextWave, 1000);
                 } else {
-                    gameOver('¡No saliste de la zona de impacto!');
+                    gameOver('¡El ataque residual te electrocutó en la zona antigua!');
                 }
             }
         }
@@ -236,13 +241,17 @@
         function triggerDodgePhase() {
             gameState = 'dodge_after';
             infoDisplay.style.color = 'yellow';
-            infoDisplay.innerText = '¡IMPACTO! ¡MUÉVETE A OTRA COLUMNA!';
+            infoDisplay.innerText = '¡IMPACTO! ¡MUÉVETE A UNA COLUMNA DISTINTA!';
             
             for (let i = 0; i < 6; i++) document.getElementById('buff-' + i).innerText = '';
-            document.getElementById('col-' + safeCol).classList.add('danger-zone');
+            
+            // Marcar todas las zonas seguras anteriores como peligro
+            safeCols.forEach(col => {
+                document.getElementById('col-' + col).classList.add('danger-zone');
+            });
             
             timer = setTimeout(() => {
-                gameOver('El ataque residual te alcanzó.');
+                gameOver('Te quedaste demasiado tiempo en la zona de impacto.');
             }, 1800);
         }
 
@@ -261,9 +270,10 @@
             infoDisplay.style.color = '#ff4d4d';
             infoDisplay.innerText = reason;
             
-            if (safeCol !== -1) {
-                document.getElementById('col-' + safeCol).classList.add('safe-zone-marker');
-            }
+            // Marcar todas las zonas que eran seguras para retroalimentación
+            safeCols.forEach(col => {
+                document.getElementById('col-' + col).classList.add('safe-zone-marker');
+            });
 
             startBtn.disabled = false;
             startBtn.innerText = 'Reintentar';
